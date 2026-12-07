@@ -134,7 +134,37 @@
 - CPU 一侧：Box64 保持 0.4.5。上游最新正式版仍是 0.4.4，index 最高 0.4.5；从 master 自编无法验证（本机无 qemu-aarch64，仓库里找不到作者的编译参数），按“核实不了就别硬上”没做。默认预设已是 PERFORMANCE 最快档，dynarec 参数无可再调。Wine 10.10 烘在 rootfs 里动不了。
 - 瘦身没做：workflow 文件走 API 写不进去，分包仍会打进 APK，v2 包仍偏大。
 
-### 状态：待推送 v2 文件后等 Actions 跑（Run #4）
+### 状态：已推送并编出，Run #10 成功（2026-12-07 10:46 CST 查到）
+
+- 7 个文件已串行经 PAT Contents API 推到 main，7 个 blob SHA 与本地逐个核对全对
+  （DefaultVersion.java `dffbf2e`、build.gradle `ff60eaf`、turnip-26.3.0.tzst
+  `6410dc7`、vkd3d-3.2.tzst `cb28119`、dxvk-3.2.tzst `2900726`、
+  CHANGES.md `ecc844f`、BUILD_RESULT.md `ea1ca68`）。
+  注意：7 次推送各触发一次 Actions run（Run #4–#10），只取最后一次
+  （head `ea1ca68`，含全部 v2 改动）的产物，中间几跑的 APK 不完整，不要用。
+- Run #10：https://github.com/SphinxELrey/winlator-11.2-upgraded/actions/runs/47737183832
+  Head SHA `ea1ca68`，2026-12-07 02:40:26Z 触发，02:42:22Z 结束，约 1 分 56 秒，结论 **success**。
+  Artifact：`winlator-11.2-upgraded-debug`，249,968,014 字节，已下载。
+
+### APK 核对（全部通过）
+
+- 文件：`Winlator-11.2-top.apk`，250,834,094 字节
+- SHA256：`6c4e6c88b17ef07f3a2eb092eaa1f56143064422a4fd331cde274df443f068c8`
+- `unzip -l` 正常列出 989 个文件，未压缩共 262,227,478 字节
+- Manifest（androguard 核实）：包名 `com.winlator`，versionCode **35**，versionName **11.2-top**，minSdk 26，targetSdk 28，4 个 Activity
+- 新升级内容都在包里，尺寸与本地重打的文件逐字节一致：
+  `assets/dxwrapper/dxvk-3.2.tzst`（8,459,919）、
+  `assets/graphics_driver/turnip-26.3.0.tzst`（2,093,803）、
+  `assets/dxwrapper/vkd3d-3.2.tzst`（4,573,222）；
+  旧版 2.6.1 / 2.4.1、26.2.0、3.0b / 2.14.1、Box64 0.4.5 / 0.4.4 也保留在包里作 fallback
+- `assets/rootfs.tzst` 已在构建时由 4 个分包拼回，65,254,618 字节（与 v1 一致）
+- 包比 v1 大（250.8MB vs 235.7MB）：DXVK 3.2 的 DLL 本身更大，且 rootfs 分包瘦身没做成（见 CHANGES.md v2 一节）
+
+### 提醒
+
+- 未动用户手机，未改原 APK `~/workspace/apps/Winlator_11.2.apk`，未动 `source/` 和 `source-11.2/`，v1 的 `Winlator-11.2-upgraded.apk` 原样保留。
+- 升级版签名和官方版不同，装之前先备份容器数据，再卸载旧版后安装；真机帧率仍未实测。
+- 对《降临战纪》（RPG Maker 游戏）的诚实预期：瓶颈主要在 CPU / nw.js 一侧，GPU 侧三件套升级帮助可能有限，不承诺大提升。
 
 待推文件（7 个，串行经 PAT Contents API 推，workflow 不动）：
 
