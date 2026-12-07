@@ -15,6 +15,7 @@ jobs:
           distribution: 'temurin'
       - name: Install SDK packages
         run: |
+          export PATH="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin:/usr/local/lib/android/sdk/cmdline-tools/16.0/bin:$PATH"
           yes | sdkmanager --licenses
           sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
       - name: Reassemble rootfs.tzst
