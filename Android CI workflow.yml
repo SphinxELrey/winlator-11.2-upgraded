@@ -1,0 +1,44 @@
+name: Android CI
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;24.0.8215888" "cmake;3.22.1"
+
+      - name: Reassemble rootfs.tzst
+        # GitHub API refuses single blobs over ~50MB, so rootfs.tzst is
+        # stored in the repo as 16MB parts and joined back here.
+        run: |
+          if ls app/src/main/assets/rootfs.tzst.part* 1>/dev/null 2>&1; then
+            cat app/src/main/assets/rootfs.tzst.part* > app/src/main/assets/rootfs.tzst
+            ls -l app/src/main/assets/rootfs.tzst
+          fi
+
+      - name: Build debug APK
+        run: chmod +x gradlew && ./gradlew assembleDebug --max-workers=2
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: winlator-11.2-upgraded-debug
+          path: app/build/outputs/apk/debug/app-debug.apk
