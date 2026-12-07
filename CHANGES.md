@@ -231,3 +231,76 @@ Box64 保持 0.4.5（见下“CPU 一侧”）。
 - 《降临战纪》是 RPG Maker 游戏，瓶颈主要在 CPU / nw.js（Chromium）一侧，
   DXVK 3.2 + Turnip 26.3.0 + VKD3D 3.2 都是 GPU 侧升级，对它帮助可能有限。
   v1 用户实测已是“没什么明显提升”。顶配照用户要求做了，但不承诺大提升。
+
+---
+
+## v3：Box64 从 master 自编（2026-12-07，用户 10:48 明确说“没找到，你能不能自己做一个”）
+
+v2 时“从 master 自编没做”的三个拦路原因，这次全部解决了：
+上游 Box64 仓库自带的 `.github/workflows/release.yml` 里就有作者编 Winlator
+版 Box64 的完整配方（ANDROID_GLIBC 一节）；本机装好了 qemu-aarch64-static，
+编出的二进制能在 qemu 下跑起来验证；编译参数不再是猜——配方是上游现成的，
+只有下面标明的两处是我自己的选择。
+
+### 改动 10 — Box64 默认 0.4.5 → master-20261207（自编）
+
+- 文件：`app/src/main/java/com/winlator/core/DefaultVersion.java:8`
+- 改前：`public static final String BOX64 = "0.4.5";`
+- 改后：`public static final String BOX64 = "master-20261207";`
+- 源码：ptitSeb/box64 master，commit `76a690cf67ccdfd45900751873d972954001b12c`
+  （2026-12-03 08:34 UTC，“[LA64_DYNAREC] Fixed xmm and native flags restore
+  on signals (#4820)”）。上游 version.h 仍是 0.4.5（0.4.5 之后还没发新版），
+  所以二进制内部版本号仍显示 v0.4.5，区别在 commit：`box64 --version` 报
+  `Box64 arm64 v0.4.5 76a690c with Dynarec`。
+- 编译配方（照上游 release.yml 的 ANDROID_GLIBC 一节，Ubuntu 24.04，GCC 13.3）：
+  `cmake -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc -DWINLATOR_GLIBC=1
+  -DARM_DYNAREC=1 -DBAD_SIGNAL=1 -DCMAKE_BUILD_TYPE=Release
+  -DHAVE_TRACE=0 -DSTATICBUILD=0 -DCI=1`，`cmake --build -j3`，约 18 分钟编完。
+  本机内存 7.7GB，编的时候可用内存一度只剩约 550MB，没 OOM。
+- 我自己的两处选择（写明，不藏着）：
+  1. 平台调优用 `-DSDORYON1=1` 代替配方里的 `-DARM64=1`：上游配方是通用
+     ARM64；SDORYON1 是 Box64 给第一代 Oryon（X Elite）的调优项，
+     `-march=armv8.6-a+crypto+sm4+sha3+fp16 -mtune=cortex-a57`。K90 的
+     骁龙 8 Elite 是第二代 Oryon（ARMv8.7），armv8.6 是它的子集，指令不会越界。
+     8 Elite 没有专用的官方调优项（SD8EG5 是给 8 Elite Gen 5 的，
+     按注释它用的也是和 SDORYON1 基本相同的参数）。
+  2. 其余参数全部照配方，没动。
+- patchelf（照参考二进制原样复制，不是猜的）：参考 0.4.5 二进制的
+  INTERP 是 `/data/data/com.winlator/files/rootfs/lib/ld-linux-aarch64.so.1`、
+  RUNPATH 是 `/data/data/com.winlator/files/rootfs/lib`，与上游 release.yml
+  里“Package WCP file for Winlator”那步的 patchelf 命令一致；自编二进制
+  也用同一条命令改过，改后核实过 INTERP/RUNPATH 与参考二进制逐字相同。
+- 本地验证（qemu-aarch64-static，sysroot 用交叉工具链的
+  `/usr/aarch64-linux-gnu`，在 patchelf 之前测的）：
+  - `file`：ARM aarch64 ELF，动态链接，未 strip，32,109,608 字节
+    （参考 0.4.5 是 31,001,864 字节，master 多了一个月代码，大一点正常）。
+  - NEEDED 与参考二进制完全相同：libc.so.6、libm.so.6、libresolv.so.2、
+    ld-linux-aarch64.so.1；要求的最大 glibc 版本是 2.39，与参考二进制
+    和 rootfs 里的 glibc（2.39）都一致，不会因为 glibc 太新跑不起来。
+  - `.comment`：GCC 13.3.0 Ubuntu 24.04，与参考二进制的编译器一致。
+  - `box64 --version` 在 qemu 下正常输出版本与 commit。
+  - 编了一个 x86_64 静态 hello 程序，在 qemu 下用自编 box64 跑通了，
+    正确打印并返回退出码 42；日志确认 `Dynarec for ARM64` 已启用。
+  - 没验证到的：真机 Adreno 830 上的实际运行（没有真机环境），以及
+    Wine + 完整游戏流程。qemu 的 CPU 型号与真机不同，dynarec 在真机上
+    的表现以用户实测为准。
+- 配套 assets：新增 `app/src/main/assets/box64/box64-master-20261207.tzst`
+  （4,684,687 字节，zstd --ultra -22）。包内布局与参考包逐项一致：
+  `.`、`./usr`、`./usr/local`、`./usr/local/bin`、`./usr/local/bin/box64`
+  （模式 0770），二进制 SHA256 与 patchelf 后的文件一致。
+  旧文件 `box64-0.4.5.tzst`、`box64-0.4.4.tzst` 保留。
+- 回退：容器设置里把 Box64 版本切回 0.4.5 即可（仍是内置组件）。
+  如果新 Box64 导致游戏打不开，先切回 0.4.5 再报给我。
+
+### 改动 11 — 标明 CPU 版（versionCode / versionName）
+
+- 文件：`app/build.gradle:11-12`
+- 改前：`versionCode 35` / `versionName "11.2-top"`
+- 改后：`versionCode 36` / `versionName "11.2-top-cpu"`
+
+### 诚实预期
+
+- Box64 从 0.4.5（参考包里的二进制文件日期是 2026-10-24，约一个半月前的
+  master 快照）升到 2026-12-03 的 master，中间约一个多月的上游
+  dynarec/兼容修复；SDORYON1 的 Oryon 调优是锦上添花。RPG Maker 游戏的瓶颈在 nw.js/Chromium 这一侧，Box64 提速
+  有帮助，但别指望翻倍，真机实测为准。
