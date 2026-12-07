@@ -194,3 +194,38 @@
 3. `app/build.gradle`（versionCode 36、versionName 11.2-top-cpu）
 4. `CHANGES.md`（已追加 v3 一节）
 5. `BUILD_RESULT.md`（本文件）
+
+### 状态：已推送并编出，Run #16 成功（2026-12-07 11:25 CST 查到）
+
+- 5 个文件已串行经 PAT Contents API 推到 main，关键 blob SHA 与本地逐个核对全对
+  （box64-master-20261207.tzst `f023ebf`、DefaultVersion.java `dee375d`；
+  其余三个文件推送返回 200，main HEAD 为最后一次推送）。
+  注意：5 次推送各触发一次 Actions run（Run #12–#16），只取最后一次
+  （head `a1d0089`，含全部 v3 改动）的产物，中间几跑的 APK 不完整，不要用。
+- Run #16：https://github.com/SphinxELrey/winlator-11.2-upgraded/actions/runs/47741973150
+  Head SHA `a1d0089`，2026-12-07 03:22:46Z 触发，约 2 分钟，结论 **success**。
+  Artifact：`winlator-11.2-upgraded-debug`，254,603,685 字节，已下载
+  （下载时注意：urllib 自动跟随 302 会把认证头带到存储域名导致 401，
+  已改成手动取 Location 再无认证下载；脚本在 `/tmp/box64-work/check_runs.py`）。
+
+### APK 核对（全部通过）
+
+- 文件：`Winlator-11.2-top-cpu.apk`，255,468,079 字节
+- SHA256：`7304cfb65e4bf2ae4588b249d0ba6b1bf34f35de8308b89b954d0ebc632d2073`
+- `unzip -l` 正常列出 990 个文件，未压缩共 266,912,185 字节
+- Manifest（androguard 核实）：包名 `com.winlator`，versionCode **36**，versionName **11.2-top-cpu**，minSdk 26，targetSdk 28，4 个 Activity
+- 新 Box64 在包里，尺寸与本地重打的文件逐字节一致：
+  `assets/box64/box64-master-20261207.tzst`（4,684,687）；包里的二进制
+  SHA256 前 16 位 `79793e4c7c8d0d5f`，与本地编出并 patchelf 后的二进制一致；
+  旧版 0.4.5 / 0.4.4 也保留在包里作 fallback
+- `assets/rootfs.tzst` 已在构建时由 4 个分包拼回，65,254,618 字节（与 v1/v2 一致）
+- 其余 v2 内容都在：DXVK 3.2、Turnip 26.3.0、VKD3D 3.2
+
+### 提醒
+
+- 未动用户手机，未改原 APK `~/workspace/apps/Winlator_11.2.apk`，未动 `source/` 和 `source-11.2/`，v1/v2 的 APK 原样保留。
+- 升级版签名和官方版不同，装之前先备份容器数据，再卸载旧版后安装。
+- **新 Box64 未在真机验证过**：只在 qemu 下验证了启动和 x86_64 程序运行。
+  如果游戏打不开，在容器设置里把 Box64 切回 0.4.5。
+- 对《降临战纪》（RPG Maker 游戏）的诚实预期：Box64 是 CPU 侧升级，
+  比 GPU 三件套更对症，但别指望翻倍，真机实测为准。
