@@ -138,3 +138,96 @@ SDK `android-35` + NDK `24.0.8215888` + `./gradlew assembleDebug`，
 - `.github/workflows/android.yml` 已加 "Reassemble rootfs.tzst" 步骤，构建前
   自动拼回；本地仍保留完整 `rootfs.tzst`，该步骤在本地是空操作。
 - 除分包外，推送的树与本地提交内容一致。
+
+---
+
+# v2 顶配版（2026-12-07，versionCode 35 / 11.2-top）
+
+v1 用户实测“没什么明显提升”后，用户要求直接上顶配。v2 在 v1 基础上再升三样，
+Box64 保持 0.4.5（见下“CPU 一侧”）。
+
+## 改动 6 — DXVK 默认 2.6.1 → 3.2（自己重打的包）
+
+- 文件：`app/src/main/java/com/winlator/core/DefaultVersion.java`（`MAJOR_DXVK`）
+- 改前：`"2.6.1"`；改后：`"3.2"`
+- 配套 assets：新增 `app/src/main/assets/dxwrapper/dxvk-3.2.tzst`（8.46MB）。
+  来源：上游 doitsujin/dxvk v3.2（2026-11-26），
+  `https://github.com/doitsujin/dxvk/releases/download/v3.2/dxvk-3.2.tar.gz`，
+  SHA-256 `17449ed21602377971289eb2984750699825ac1bac3bbfa2426b2bba0f355692` 已验。
+  按 2.6.1 包的布局重打：`./system32/` 放 x64 的 5 个 DLL，
+  `./syswow64/` 放 x32 的 5 个 DLL（d3d8/d3d9/d3d10core/d3d11/dxgi），
+  重打后解开逐文件核对过，10 个 DLL 尺寸与上游一致。
+  旧文件 `dxvk-2.6.1.tzst`、`dxvk-2.4.1.tzst`、`dxvk-1.10.3.tzst` 都保留。
+- 注意：3.2 的头条功能 present timing（`VK_EXT_present_timing`）需要 Wayland
+  合成器 / Gamescope，Winlator 的 XServer 提供不了；3.0 起用的 dxbc-spirv
+  着色器编译器未经 Winlator 适配验证。回退：容器设置里把 DXVK 切回 2.6.1。
+
+## 改动 7 — Turnip 默认 26.2.0 → 26.3.0（AdrenoTools 社区包重打）
+
+- 文件：`app/src/main/java/com/winlator/core/DefaultVersion.java`（`TURNIP`）
+- 改前：`"26.2.0"`；改后：`"26.3.0"`
+- 配套 assets：新增 `app/src/main/assets/graphics_driver/turnip-26.3.0.tzst`（2.09MB）。
+  来源：The412Banner/Banners-Turnip 最新一个 26.3.0 构建
+  `v26.3.0-20261015-r7` 的 A8xx 包
+  `Turnip-v26.3.0-20261015-r7-A8xx.zip`（Mesa 26.3.0-devel，git-827d538ed9，
+  Vulkan 1.4.363，whitebelyash `turnip/gen8` A8xx 栈，对应 Adreno 830），
+  SHA-256 `9853f4f7175477e2320ec36be3376e71910bb0eeb3fc2bd62817a511c66a031c` 已验。
+  按 26.2.0 包的布局重打：`./usr/lib/libvulkan_freedreno.so`（zip 里的 .so，
+  ARM64 ELF 已验）+ `./usr/share/vulkan/icd.d/freedreno_icd.aarch64.json`
+  （`library_path` 与 26.2.0 的一致，`api_version` 按新驱动改为 `1.4.363`），
+  重打后解开逐文件核对过。旧文件 `turnip-26.2.0.tzst` 保留。
+  没用更新的 27.0.0：26.3.0 是目标版本，风险更小；27.0.0 是 Mesa main 每日构建。
+- 机制核实：`XServerDisplayActivity.java:750` 经 `GeneralComponents.extractFile(TURNIP, …)`
+  把 `graphics_driver/turnip-<版本>.tzst` 解到 rootfs 根目录，tar 是原样解压，
+  所以 `.tzst` 里的 `./usr/lib/…` 必须与 26.2.0 包完全一致——已按此核对。
+  ICD json 里的 `library_path` 指向 `rootfs/lib/libvulkan_freedreno.so`，
+  rootfs 里 `/lib` 是指向 `usr/lib` 的合并链接，26.2.0 也是这么写的。
+- 回退：容器设置里把 Turnip 切回 26.2.0。
+
+## 改动 8 — VKD3D-Proton 默认 3.0b → 3.2（自己重打的包）
+
+- 文件：`app/src/main/java/com/winlator/core/DefaultVersion.java`（`VKD3D`）
+- 改前：`"3.0b"`；改后：`"3.2"`
+- 配套 assets：新增 `app/src/main/assets/dxwrapper/vkd3d-3.2.tzst`（4.57MB）。
+  来源：上游 HansKristian-Work/vkd3d-proton v3.2（2026-12-04），
+  `vkd3d-proton-3.2.tar.zst`（5.74MB，zstd 压的 tar），按 3.0b 包的布局重打：
+  `./system32/` 放 x64 的 d3d12/d3d12core.dll，`./syswow64/` 放 x86 的，
+  重打后解开逐文件核对过。旧文件 `vkd3d-3.0b.tzst`、`vkd3d-2.14.1.tzst` 保留。
+- 注意：只影响 D3D12 游戏；用户主玩的 RPG Maker 游戏走不到 VKD3D。
+  回退：容器设置里把 VKD3D 切回 3.0b。
+
+## 改动 9 — 标明顶配版（versionCode / versionName）
+
+- 文件：`app/build.gradle:11-12`
+- 改前：`versionCode 34` / `versionName "11.2-upgraded"`
+- 改后：`versionCode 35` / `versionName "11.2-top"`
+
+## CPU 一侧（用户 2026-12-07 补的要求）：Box64 保持 0.4.5，原因如实写明
+
+- 上游 ptitSeb/box64 最新正式 release 仍是 v0.4.4（2026-08-02），没有 0.4.5；
+  0.4.5 已是 Winlator 作者从 Box64 master 打的快照，Winlator index 里最高也是
+  0.4.5（`installable_components/box64/` 只有 0.3.5 / 0.3.7 / 0.4.5）。
+  master 在 2026-12-03 仍有提交，但没有更新的正式版或作者快照可拿。
+- 从 master 自己编译没做：Winlator 仓库里找不到作者编 Box64 的构建脚本，
+  编译参数只能猜；本机没有 qemu-aarch64，编出来的 ARM64 二进制无法运行验证，
+  唯一验证手段是用户手机，编错会直接导致所有游戏打不开。按“核实不了就别硬上”，
+  保持 0.4.5。旧包保留，容器设置里仍可切换。
+- 默认预设已是最快：`Box64Preset.DEFAULT = PERFORMANCE`，
+  `Box64PresetManager.java` 里 PERFORMANCE 一档的 dynarec 参数已是极限
+  （BIGBLOCK=3 最高、STRONGMEM=0 最弱、SAFEFLAGS=1、FASTNAN/FASTROUND=1、
+  FORWARD=512、CALLRET/NATIVEFLAGS=1），没有可再调的 CPU 默认项。
+- 边界：手机硬件换不了；Wine 10.10 烘在 rootfs 里，重编 rootfs 不可行。
+  CPU 一侧能动的只有 Box64 这一层，这次没动成。
+
+## 瘦身没做成
+
+- v1 的 APK 235MB 是因为 `rootfs.tzst.part00~03` 四个分包也被打进 APK。
+  想在 workflow 拼回步骤后加 `rm` 删分包，但 workflow 文件走 PAT/MCP 都写不进
+  去（PAT 404、MCP 403），只能走浏览器改，这次没改——v2 的 APK 仍会偏大，
+  不影响安装运行。
+
+## 对《降临战纪》的诚实预期
+
+- 《降临战纪》是 RPG Maker 游戏，瓶颈主要在 CPU / nw.js（Chromium）一侧，
+  DXVK 3.2 + Turnip 26.3.0 + VKD3D 3.2 都是 GPU 侧升级，对它帮助可能有限。
+  v1 用户实测已是“没什么明显提升”。顶配照用户要求做了，但不承诺大提升。
