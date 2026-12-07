@@ -175,3 +175,22 @@
 5. `app/src/main/assets/dxwrapper/vkd3d-3.2.tzst`（4.57MB，SHA256 `741953343989d170118c0c28ef8c181d770c3b1e439bf815457171ca5fa29fee`）
 6. `CHANGES.md`（已追加 v2 一节）
 7. `BUILD_RESULT.md`（本文件）
+
+## v3：Box64 自编 master 版（2026-12-07，用户明确要求自己编一个）
+
+### v3 改动（见 CHANGES.md 末尾“v3”一节）
+
+- Box64 0.4.5 → **master-20261207**：ptitSeb/box64 master 自编，commit `76a690cf67ccdfd45900751873d972954001b12c`（2026-12-03）。
+  上游 release.yml 的 ANDROID_GLIBC 配方，GCC 13.3 交叉编译，`WINLATOR_GLIBC=1 + ARM_DYNAREC=1 + BAD_SIGNAL=1`，Release，约 18 分钟编完。
+  两处自己的选择：平台调优用 `-DSDORYON1=1`（armv8.6-a，8 Elite 的子集）代替配方的通用 ARM64；patchelf 的 INTERP/RUNPATH 照参考二进制原样复制。
+- versionCode 35 → **36**，versionName `11.2-top` → **11.2-top-cpu**。
+- 本地验证（qemu-aarch64-static）：aarch64 ELF、NEEDED 与参考二进制相同、最大 glibc 2.39 与 rootfs 一致、`box64 --version` 正常、x86_64 静态 hello 程序跑通（退出码 42）、Dynarec 已启用。真机未验证。
+- 新包 `box64-master-20261207.tzst`（4,684,687 字节），布局与参考包一致；0.4.5 / 0.4.4 保留作 fallback。
+
+### 待推文件（5 个，串行经 PAT Contents API 推，workflow 不动）
+
+1. `app/src/main/assets/box64/box64-master-20261207.tzst`（4.68MB）
+2. `app/src/main/java/com/winlator/core/DefaultVersion.java`（BOX64 master-20261207）
+3. `app/build.gradle`（versionCode 36、versionName 11.2-top-cpu）
+4. `CHANGES.md`（已追加 v3 一节）
+5. `BUILD_RESULT.md`（本文件）
